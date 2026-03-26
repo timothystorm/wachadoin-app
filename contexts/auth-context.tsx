@@ -1,14 +1,7 @@
-import {
-  createContext,
-  PropsWithChildren,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import { User, onAuthStateChanged, signOut } from 'firebase/auth';
+import {createContext, PropsWithChildren, useContext, useEffect, useMemo, useState,} from 'react';
+import {onAuthStateChanged, signOut, User} from 'firebase/auth';
 
-import { auth } from '@/lib/firebase';
+import {auth} from '@/lib/firebase';
 
 type AuthContextValue = {
   user: User | null;
@@ -23,12 +16,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+    return onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setIsLoading(false);
     });
-
-    return unsubscribe;
   }, []);
 
   const value = useMemo<AuthContextValue>(
