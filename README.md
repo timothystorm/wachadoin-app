@@ -16,6 +16,18 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npx expo start
    ```
 
+### Firebase auth setup (required for login/register)
+
+1. Copy `.env.example` to `.env`.
+2. Fill in your Firebase Web App config values.
+3. In Firebase Console, enable `Authentication > Sign-in method > Email/Password`.
+4. In Firestore, apply `firestore.rules` from this repo to lock profile docs to owners.
+
+Notes:
+
+- Client-side Firebase config values are expected in Expo apps and are not secrets on their own.
+- Real protection comes from Auth + Firestore rules. Keep `.env` out of git.
+
 In the output, you'll find options to open the app in a
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)
