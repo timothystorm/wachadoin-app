@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "watchadoin-app",
-    "slug": "watchadoin-app",
+    "name": "wachadoin",
+    "slug": "wachadoin",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "watchadoinapp",
+    "scheme": "wachadoin",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
