@@ -1,9 +1,135 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function memberDoc(groupId, uid) {
+      return get(/databases/$(database)/documents/groups/$(groupId)/members/$(uid));
+    }
+
+   function isGroupMember(groupId) {
+     return isSignedIn() && exists(memberDoc(groupId, request.auth.uid));
+   }
+
+    function hasGroupRole(groupId, role) {
+      return isGroupMember(groupId) && memberDoc(groupId, request.auth.uid).data.role == role;
+    }
+
+    function canManageGroup(groupId) {
+      return hasGroupRole(groupId, 'owner') || hasGroupRole(groupId, 'admin');
+    }
+
+    function isValidMemberRole(role) {
+      return role in ['owner', 'admin', 'member'];
+    }
+
+    function isValidMemberStatus(status) {
+      return status in ['active', 'invited'];
+    }
+
+    function isValidInviteStatus(status) {
+      return status in ['pending', 'accepted', 'revoked'];
+    }
+
+    // Wildcard rule required for collectionGroup('members') queries.
+    // Allows a signed-in user to read their own member document across all groups.
+    // The {uid} here captures the document ID, which we intentionally set to the user's UID.
+    match /{path=**}/members/{uid} {
+      allow read: if isSignedIn() && uid == request.auth.uid;
+    }
+
     match /users/{userId} {
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow read, update, delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /groups/{groupId} {
+      allow create: if
+          isSignedIn() &&
+          request.resource.data.keys().hasOnly(['createdAt', 'name', 'createdBy']) &&
+          request.resource.data.createdBy == request.auth.uid &&
+          request.resource.data.createdAt is string &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() > 0;
+
+      allow read: if isGroupMember(groupId);
+
+      allow update: if
+          canManageGroup(groupId) &&
+          request.resource.data.keys().hasOnly(['createdAt', 'name', 'createdBy']) &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() > 0;
+
+      allow delete: if hasGroupRole(groupId, 'owner');
+
+      match /members/{uid} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if
+            isSignedIn() &&
+            request.resource.data.keys().hasOnly(['uid', 'role', 'status', 'joinedAt', 'invitedBy']) &&
+            request.resource.data.uid is string &&
+            request.resource.data.uid == uid &&
+            request.resource.data.role is string &&
+            isValidMemberRole(request.resource.data.role) &&
+            request.resource.data.status is string &&
+            isValidMemberStatus(request.resource.data.status) &&
+            request.resource.data.joinedAt is string &&
+            request.resource.data.invitedBy is string &&
+            (
+              (
+                uid == request.auth.uid &&
+                request.resource.data.role == 'owner' &&
+                request.resource.data.status == 'active' &&
+                request.resource.data.invitedBy == request.auth.uid
+              ) ||
+              (
+                canManageGroup(groupId) &&
+                request.resource.data.invitedBy == request.auth.uid
+              )
+            );
+
+        allow update: if
+            canManageGroup(groupId) &&
+            request.resource.data.keys().hasOnly(['uid', 'role', 'status', 'joinedAt', 'invitedBy']) &&
+            request.resource.data.uid == resource.data.uid &&
+            request.resource.data.role is string &&
+            isValidMemberRole(request.resource.data.role) &&
+            request.resource.data.status is string &&
+            isValidMemberStatus(request.resource.data.status) &&
+            request.resource.data.joinedAt is string &&
+            request.resource.data.invitedBy == request.auth.uid;
+
+        allow delete: if canManageGroup(groupId);
+      }
+
+      match /invites/{inviteId} {
+        allow read: if canManageGroup(groupId);
+
+        allow create: if
+            canManageGroup(groupId) &&
+            request.resource.data.keys().hasOnly(['email', 'status', 'invitedAt', 'invitedBy']) &&
+            request.resource.data.email is string &&
+            request.resource.data.status is string &&
+            isValidInviteStatus(request.resource.data.status) &&
+            request.resource.data.invitedAt is string &&
+            request.resource.data.invitedBy == request.auth.uid;
+
+        allow update: if
+            canManageGroup(groupId) &&
+            request.resource.data.keys().hasOnly(['email', 'status', 'invitedAt', 'invitedBy']) &&
+            request.resource.data.email == resource.data.email &&
+            request.resource.data.invitedAt == resource.data.invitedAt &&
+            request.resource.data.invitedBy == resource.data.invitedBy &&
+            request.resource.data.status is string &&
+            isValidInviteStatus(request.resource.data.status);
+
+        allow delete: if canManageGroup(groupId);
+      }
     }
   }
 }
